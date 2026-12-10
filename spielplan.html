@@ -1,510 +1,794 @@
 <!DOCTYPE html>
-<html lang="de" class="dark">
+<html lang="de">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BolzplatzTour STR - Live Realtime Turnierbaum</title>
-  
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-  
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800;900&display=swap" rel="stylesheet">
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
-          colors: {
-            brand: { dark: '#080A0F', card: '#131926', gold: '#F59E0B', emerald: '#10B981', pink: '#EC4899' }
-          }
-        }
-      }
-    }
-  </script>
-  
-  <style>
-    body {
-      background-color: #080A0F;
-      background-image: 
-        radial-gradient(at 0% 0%, rgba(245, 158, 11, 0.08) 0px, transparent 50%),
-        radial-gradient(at 100% 100%, rgba(236, 72, 153, 0.05) 0px, transparent 50%),
-        radial-gradient(at 50% 50%, rgba(16, 185, 129, 0.03) 0px, transparent 50%);
-      background-attachment: fixed;
-    }
-    .glass-panel {
-      background: rgba(19, 25, 38, 0.75);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .glass-panel-gold {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(19, 25, 38, 0.85) 100%);
-      backdrop-filter: blur(20px);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      box-shadow: 0 10px 30px -10px rgba(245, 158, 11, 0.25);
-    }
-    .gold-gradient-text {
-      background: linear-gradient(135deg, #FFF 30%, #FBBF24 70%, #F59E0B 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .gold-button {
-      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-      box-shadow: 0 4px 20px rgba(245, 158, 11, 0.35);
-    }
-    .gold-button:hover {
-      background: linear-gradient(135deg, #FBBF24 0%, #F59E0B 100%);
-      box-shadow: 0 6px 24px rgba(245, 158, 11, 0.5);
-    }
-    ::-webkit-scrollbar { height: 8px; width: 8px; }
-    ::-webkit-scrollbar-track { background: #080A0F; }
-    ::-webkit-scrollbar-thumb { background: #1F293D; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #F59E0B; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BolzplatzTour STR – Liga & KO Turnier</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{background:#080a0f;color:#e5e7eb;font-family:Arial,sans-serif}
+  .panel{background:#131926;border:1px solid #293244;border-radius:18px}
+  .gold{background:#f59e0b;color:#111827;font-weight:800}
+  input,select{background:#0b1220;border:1px solid #374151;border-radius:9px;padding:10px;color:#fff;min-width:0}
+  button{border-radius:10px;padding:10px 14px;font-weight:700}
+  .muted{color:#9ca3af}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 8px;text-align:left;border-bottom:1px solid #293244}
+  th{color:#fbbf24;font-size:12px;text-transform:uppercase}
+  .score{width:62px;text-align:center}
+  @media print{
+    body{background:white!important;color:#111!important;font-family:Arial,sans-serif}
+    .panel{background:white!important;border:1px solid #aaa!important;color:#111!important;break-inside:avoid}
+    .muted{color:#444!important}
+    button,.no-print,#teamPanel,#setupPanel,#statusPanel{display:none!important}
+    #schedulePanel{display:block!important}
+    #schedulePanel *{color:#111!important}
+    table th{color:#111!important}
+    .print-title{display:block!important}
+    body{padding:0!important}
+  }
+  .print-title{display:none}
+</style>
 </head>
-<body class="text-slate-100 min-h-screen p-4 md:p-8 font-sans antialiased">
+<body class="min-h-screen p-4 md:p-8">
+<div class="max-w-7xl mx-auto space-y-6">
 
-  <div class="max-w-[1750px] mx-auto space-y-8">
-    
-    <!-- HEADER -->
-    <header class="glass-panel rounded-3xl p-6 md:p-8 flex flex-col md:flex-row justify-between items-center gap-6 shadow-2xl relative overflow-hidden">
-      <div class="absolute -top-10 -left-10 w-40 h-40 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-      
-      <div class="space-y-1 text-center md:text-left z-10">
-        <div class="flex items-center justify-center md:justify-start gap-3">
-          <span class="px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            ZUFALLS-AUSLOSUNG (M/M & F/F IN RUNDE 1)
-          </span>
-        </div>
-        <h1 class="text-3xl md:text-5xl font-black tracking-tight uppercase gold-gradient-text">
-          BOLZPLATZTOUR STR
-        </h1>
-        <p class="text-slate-400 text-xs md:text-sm font-semibold tracking-wide">
-          WILLKÜRLICHE VERTEILUNG • ECHTZEIT-SYNCHRONISATION MIT SUPABASE
-        </p>
-      </div>
+<header class="panel p-6 flex flex-col md:flex-row justify-between gap-4 items-start md:items-center">
+ <div>
+  <p class="text-amber-400 text-xs font-bold tracking-widest">TURNIER-MANAGER</p>
+  <h1 class="text-3xl md:text-4xl font-black mt-1">BOLZPLATZTOUR STR</h1>
+  <p class="muted mt-2">Ligaphase · optionale Rückrunde · Finalrunde mit den Top 4</p>
+ </div>
+ <div class="flex flex-wrap gap-2 no-print">
+  <button class="gold" onclick="window.print()">🖨 Spielplan drucken</button>
+  <button class="bg-slate-700" onclick="loadAll()">↻ Aktualisieren</button>
+ </div>
+</header>
 
-      <div class="flex flex-wrap gap-3 z-10 w-full md:w-auto justify-center">
-        <button onclick="generateRandomTournament()" class="gold-button text-slate-950 px-6 py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all transform active:scale-95 flex items-center gap-2">
-          <span>🔀</span>
-          <span>Zufällig Auslosen</span>
-        </button>
-        <button onclick="createNewMatchModal()" class="glass-panel hover:bg-slate-800/80 text-slate-300 border border-slate-700/60 px-5 py-3.5 rounded-2xl text-xs font-bold transition-all active:scale-95 flex items-center gap-2">
-          <span>➕</span>
-          <span>Einzelnes Match Anlegen</span>
-        </button>
-      </div>
-    </header>
+<section id="statusPanel" class="grid md:grid-cols-3 gap-3">
+ <div class="panel p-4">
+  <div class="muted text-xs">MANNSCHAFTEN</div>
+  <div id="teamCount" class="text-3xl font-black mt-1">0</div>
+ </div>
+ <div class="panel p-4">
+  <div class="muted text-xs">SPIELE GESAMT</div>
+  <div id="matchCount" class="text-3xl font-black mt-1">0</div>
+ </div>
+ <div class="panel p-4">
+  <div class="muted text-xs">TURNIERSTATUS</div>
+  <div id="phaseStatus" class="text-lg font-bold text-amber-400 mt-2">Teams eintragen</div>
+ </div>
+</section>
 
-    <!-- STATUS DASHBOARD -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="glass-panel p-5 rounded-2xl flex items-center justify-between border-l-4 border-l-amber-500">
-        <div>
-          <span class="text-slate-400 text-[11px] uppercase font-bold tracking-wider block">ANZAHL MATCHES</span>
-          <span id="matchCountDisplay" class="text-2xl font-black text-white mt-1 block">0</span>
-        </div>
-        <div class="text-3xl bg-amber-500/10 p-3 rounded-xl border border-amber-500/20">⚔️</div>
-      </div>
+<section id="teamPanel" class="panel p-5 space-y-4">
+ <div>
+  <h2 class="text-xl font-extrabold">1. Mannschaften verwalten</h2>
+  <p class="muted text-sm">Trage hier deine Teams ein. Du kannst Mannschaften vor dem Turnier hinzufügen oder löschen.</p>
+ </div>
 
-      <div class="glass-panel p-5 rounded-2xl flex items-center justify-between border-l-4 border-l-emerald-500">
-        <div>
-          <span class="text-slate-400 text-[11px] uppercase font-bold tracking-wider block">REALTIME STATUS</span>
-          <span id="realtimeStatus" class="text-2xl font-black text-emerald-400 mt-1 block flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span> VERBUNDEN
-          </span>
-        </div>
-        <div class="text-3xl bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/20">📡</div>
-      </div>
+ <form id="teamForm" class="flex flex-col sm:flex-row gap-2">
+  <input id="teamName" class="flex-1" placeholder="Name der Mannschaft" maxlength="80" required>
+  <button class="gold" type="submit">＋ Mannschaft hinzufügen</button>
+ </form>
 
-      <div class="glass-panel p-5 rounded-2xl flex items-center justify-between border-l-4 border-l-pink-500">
-        <div>
-          <span class="text-slate-400 text-[11px] uppercase font-bold tracking-wider block">SEEDING REGEL</span>
-          <span class="text-sm font-extrabold text-pink-400 mt-1 block">Runde 1: MvsM & FvsF getrennt</span>
-        </div>
-        <div class="text-3xl bg-pink-500/10 p-3 rounded-xl border border-pink-500/20">🎲</div>
-      </div>
-    </div>
+ <div id="teamList" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+</section>
 
-    <!-- KO-BAUM CONTAINER -->
-    <div class="glass-panel rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden">
-      <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-800">
-        <h2 class="text-lg font-black uppercase tracking-wider text-slate-200 flex items-center gap-2">
-          <span>🏆</span> LIVE TURNIERBAUM
-        </h2>
-        <span class="text-xs font-semibold text-slate-500">Klicke auf ein Spiel, um Scores direkt einzutragen</span>
-      </div>
+<section id="setupPanel" class="panel p-5 space-y-3">
+ <h2 class="text-xl font-extrabold">2. Turnier starten und steuern</h2>
+ <p class="muted text-sm">Beim Start werden die bisherigen Spiele gelöscht und ein neuer Spielplan mit einer einfachen Ligaphase erstellt.</p>
 
-      <div class="overflow-x-auto pb-4">
-        <div id="treeGrid" class="flex gap-8 min-w-[1000px] justify-start items-stretch"></div>
-      </div>
-    </div>
+ <div class="flex flex-wrap gap-2 no-print">
+  <button class="gold" onclick="startLeague()">⚽ Ligaphase starten (jeder gegen jeden)</button>
+  <button class="bg-slate-700" onclick="startReturnLeg()">🔁 Rückrunde starten</button>
+  <button class="bg-emerald-700" onclick="startKnockout()">🏆 Top 4 in die KO-Runde</button>
+ </div>
+
+ <p class="muted text-xs">Die Rückrunde und die KO-Runde werden erst freigeschaltet, wenn alle Spiele der vorherigen Ligaphase abgeschlossen sind.</p>
+ <div id="nextStep" class="text-sm text-amber-300"></div>
+</section>
+
+<section class="panel p-5 space-y-4">
+ <div class="flex flex-wrap justify-between items-center gap-2">
+  <div>
+   <h2 class="text-xl font-extrabold">3. Aktuelle Ligatabelle</h2>
+   <p class="muted text-sm">Wertung: Sieg 3 Punkte · Unentschieden 1 Punkt · Niederlage 0 Punkte</p>
   </div>
+  <span id="tableRound" class="text-xs text-amber-400 font-bold"></span>
+ </div>
 
-  <!-- MODAL: MATCH EDITIEREN ODER NEU ANLEGEN -->
-  <div id="matchModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4 z-50 transition-all">
-    <div class="glass-panel border border-slate-700/80 p-6 md:p-8 rounded-3xl max-w-md w-full space-y-6 shadow-2xl relative">
-      <div class="text-center space-y-1">
-        <span class="text-[10px] font-black uppercase tracking-widest text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">SUPABASE LIVE EDIT</span>
-        <h3 class="text-xl font-black text-white uppercase pt-2" id="modalTitle">Match bearbeiten</h3>
-      </div>
-      
-      <div class="space-y-4">
-        <div class="bg-slate-900/80 p-3 rounded-2xl border border-slate-800 space-y-1">
-          <label class="text-[11px] font-bold text-slate-400 uppercase block">Runde / Ebene</label>
-          <select id="modalRoundNumber" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-amber-500">
-            <option value="1">Runde 1 (Vorrunde)</option>
-            <option value="2">Runde 2 (Achtelfinale)</option>
-            <option value="3">Runde 3 (Viertelfinale)</option>
-            <option value="4">Runde 4 (Halbfinale)</option>
-            <option value="5">Runde 5 (FINALE)</option>
-          </select>
-        </div>
+ <div class="overflow-x-auto">
+  <table>
+   <thead>
+    <tr>
+     <th>Pl.</th>
+     <th>Mannschaft</th>
+     <th>Sp.</th>
+     <th>S</th>
+     <th>U</th>
+     <th>N</th>
+     <th>Tore</th>
+     <th>Diff.</th>
+     <th>Pkt.</th>
+    </tr>
+   </thead>
+   <tbody id="standingsBody">
+    <tr><td colspan="9" class="muted">Noch keine Ligaspiele vorhanden.</td></tr>
+   </tbody>
+  </table>
+ </div>
+</section>
 
-        <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 space-y-2">
-          <label class="text-xs font-bold text-slate-400 uppercase block">Team A (Oben)</label>
-          <div class="flex gap-2">
-            <input type="text" id="modalTeamA" placeholder="Name Team A" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-amber-500">
-            <input type="number" id="modalScoreA" min="0" placeholder="0" class="w-16 bg-slate-800 border border-slate-700 rounded-xl py-2 text-center text-xl font-black text-amber-400 focus:outline-none focus:border-amber-500">
-          </div>
-        </div>
-
-        <div class="text-center font-black text-xs text-slate-600 tracking-widest uppercase">VS</div>
-
-        <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 space-y-2">
-          <label class="text-xs font-bold text-slate-400 uppercase block">Team B (Unten)</label>
-          <div class="flex gap-2">
-            <input type="text" id="modalTeamB" placeholder="Name Team B" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-amber-500">
-            <input type="number" id="modalScoreB" min="0" placeholder="0" class="w-16 bg-slate-800 border border-slate-700 rounded-xl py-2 text-center text-xl font-black text-amber-400 focus:outline-none focus:border-amber-500">
-          </div>
-        </div>
-      </div>
-
-      <div class="flex gap-3 pt-2">
-        <button onclick="closeModal()" class="flex-1 glass-panel hover:bg-slate-800 text-slate-400 font-bold py-3 rounded-2xl text-xs uppercase tracking-wider transition-all">Abbrechen</button>
-        <button onclick="saveMatchToSupabase()" class="flex-1 gold-button text-slate-950 font-black py-3 rounded-2xl text-xs uppercase tracking-wider transition-all">Speichern</button>
-      </div>
-    </div>
+<section id="schedulePanel" class="panel p-5 space-y-4">
+ <div class="flex flex-wrap justify-between items-center gap-2">
+  <div>
+   <p class="print-title text-xl font-bold">BOLZPLATZTOUR STR – SPIELPLAN</p>
+   <h2 class="text-xl font-extrabold">4. Spielplan</h2>
+   <p class="muted text-sm">Klicke bei einem Spiel auf „Ergebnis“, um den Spielstand einzutragen.</p>
   </div>
+  <button class="gold no-print" onclick="window.print()">🖨 Spielplan ausdrucken</button>
+ </div>
 
-  <script>
-    const SUPABASE_URL = "https://rsujqzvudncqrpdwikyr.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_9c2p0DsLdUh4K4wq3xYIHw_ah2wyOQu";
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+ <div id="schedule" class="space-y-5">
+  <p class="muted">Noch kein Spielplan erstellt.</p>
+ </div>
+</section>
 
-    let allMatches = [];
-    let editingMatchId = null;
+<div id="message" class="text-sm muted"></div>
+</div>
 
-    async function init() {
-      await fetchMatches();
-      subscribeToRealtime();
-    }
+<script>
+const SUPABASE_URL = "https://rsujqzvudncqrpdwikyr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_9c2p0DsLdUh4K4wq3xYIHw_ah2wyOQu";
 
-    async function fetchMatches() {
-      const { data, error } = await db
-        .from('matches')
-        .select('*')
-        .order('round_number', { ascending: true })
-        .order('match_number', { ascending: true });
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-      if (error) {
-        console.error("Fehler beim Laden:", error);
-        return;
-      }
+let teams = [];
+let matches = [];
+let busy = false;
 
-      allMatches = data || [];
-      document.getElementById('matchCountDisplay').innerText = allMatches.length;
-      renderTree();
-    }
+const $ = id => document.getElementById(id);
 
-    function subscribeToRealtime() {
-      db.channel('public:matches')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => {
-          fetchMatches();
-        })
-        .subscribe((status) => {
-          const statusElem = document.getElementById('realtimeStatus');
-          if (status === 'SUBSCRIBED') {
-            statusElem.innerHTML = `<span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span> VERBUNDEN`;
-            statusElem.className = "text-2xl font-black text-emerald-400 mt-1 block flex items-center gap-2";
-          } else {
-            statusElem.innerText = "VERBINDET...";
-            statusElem.className = "text-2xl font-black text-amber-400 mt-1 block";
-          }
-        });
-    }
+const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({
+ '&':'&amp;',
+ '<':'&lt;',
+ '>':'&gt;',
+ '"':'&quot;',
+ "'":'&#39;'
+}[c]));
 
-    // FISCHER-YATES SHUFFLE ZUM PERFEKTEN ZUFÄLLIGEN MISCHEN
-    function shuffleArray(array) {
-      for (let i = array.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [array[i], array[j]] = [array[j], array[i]];
-      }
-      return array;
-    }
+function say(t){
+ $('message').textContent = t;
+}
 
-    // ZUFÄLLIGE AUSLOSUNG MIT MÄNNER/FRAUEN SEEDING
-    async function generateRandomTournament() {
-      const { data: rawTeams, error } = await db.from('teams').select('*');
-      if (error || !rawTeams || rawTeams.length === 0) {
-        alert("Fehler oder keine Teams in der 'teams'-Tabelle gefunden!");
-        return;
-      }
+async function loadAll(){
+ const [tr,mr] = await Promise.all([
+  db.from('teams').select('*').order('team_name'),
+  db.from('matches').select('*').order('round_number').order('match_number')
+ ]);
 
-      if (!confirm(`Möchtest du alle bisherigen Spiele löschen und ein neues Turnier mit ${rawTeams.length} Teams zufällig auslosen?`)) {
-        return;
-      }
+ if(tr.error){
+  say('Fehler beim Laden der Mannschaften: '+tr.error.message);
+  return;
+ }
 
-      // Alte Spiele löschen
-      await db.from('matches').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+ if(mr.error){
+  say('Fehler beim Laden der Spiele: '+mr.error.message);
+  return;
+ }
 
-      // Trennen nach Frauenteams (fangen mit F an) und Männerteams
-      const femaleTeams = rawTeams.filter(t => t.team_name.trim().toUpperCase().startsWith('F')).map(t => t.team_name.trim());
-      const maleTeams = rawTeams.filter(t => !t.team_name.trim().toUpperCase().startsWith('F')).map(t => t.team_name.trim());
+ teams = tr.data || [];
+ matches = mr.data || [];
 
-      // Willkürlich durchmischen (Zufallsprinzip)
-      const shuffledFemales = shuffleArray([...femaleTeams]);
-      const shuffledMales = shuffleArray([...maleTeams]);
+ render();
+}
 
-      const round1Matches = [];
-      let matchCounter = 1;
+function render(){
+ $('teamCount').textContent = teams.length;
+ $('matchCount').textContent = matches.length;
 
-      // 1. Männer-Paarungen bilden (Männer vs Männer)
-      for (let i = 0; i < shuffledMales.length; i += 2) {
-        if (i + 1 < shuffledMales.length) {
-          round1Matches.push({
-            round_number: 1,
-            match_number: matchCounter++,
-            team_a: shuffledMales[i],
-            team_b: shuffledMales[i + 1],
-            player1_name: shuffledMales[i],
-            player2_name: shuffledMales[i + 1]
-          });
-        }
-      }
+ $('teamList').innerHTML = teams.length
+ ? teams.map(t=>`
+  <div class="bg-slate-900 rounded-xl p-3 flex justify-between items-center gap-2">
+   <span class="font-bold break-all">${esc(t.team_name)}</span>
+   <button class="bg-red-900/70 text-xs no-print"
+    onclick="removeTeam('${String(t.id).replace(/'/g,'')}','${esc(t.team_name).replace(/'/g,"\\'")}')">
+    Löschen
+   </button>
+  </div>
+ `).join('')
+ : '<p class="muted text-sm">Noch keine Mannschaften eingetragen.</p>';
 
-      // 2. Frauen-Paarungen bilden (Frauen vs Frauen)
-      for (let i = 0; i < shuffledFemales.length; i += 2) {
-        if (i + 1 < shuffledFemales.length) {
-          round1Matches.push({
-            round_number: 1,
-            match_number: matchCounter++,
-            team_a: shuffledFemales[i],
-            team_b: shuffledFemales[i + 1],
-            player1_name: shuffledFemales[i],
-            player2_name: shuffledFemales[i + 1]
-          });
-        }
-      }
+ const league1 = matches.filter(m=>Number(m.round_number)===1);
+ const league2 = matches.filter(m=>Number(m.round_number)===2);
+ const ko = matches.filter(m=>Number(m.round_number)>=3);
 
-      // In Supabase einfügen
-      if (round1Matches.length > 0) {
-        const { error: insertErr } = await db.from('matches').insert(round1Matches);
-        if (insertErr) alert("Fehler beim Erstellen der Paarungen: " + insertErr.message);
-      }
+ let status = 'Teams eintragen';
 
-      fetchMatches();
-    }
+ if(league1.length){
+  status = allDone(league1)
+   ? (league2.length
+      ? (allDone(league2)?'Ligaphase beendet':'Rückrunde läuft')
+      : 'Hinrunde beendet')
+   : 'Ligaphase läuft';
+ }
 
-    function renderTree() {
-      const treeGrid = document.getElementById('treeGrid');
-      treeGrid.innerHTML = '';
+ if(ko.length){
+  status = ko.some(m=>!hasResult(m))
+   ? 'KO-Runde läuft'
+   : 'Turnier beendet';
+ }
 
-      if (allMatches.length === 0) {
-        treeGrid.innerHTML = `
-          <div class="glass-panel p-8 rounded-3xl text-center max-w-md mx-auto space-y-4 my-8 border border-slate-700/50 w-full">
-            <div class="text-5xl">🎲</div>
-            <h3 class="text-xl font-black text-white uppercase tracking-wider">Bereit für die Auslosung</h3>
-            <p class="text-slate-400 text-xs leading-relaxed">
-              Klicke oben auf <strong>"🔀 Zufällig Auslosen"</strong>, um Männer und Frauen zufällig zu mischen und die erste Runde zu starten!
-            </p>
-          </div>`;
-        return;
-      }
+ $('phaseStatus').textContent = status;
+ $('tableRound').textContent = league2.length
+  ? 'Tabelle nach Rückrunde'
+  : 'Tabelle nach Hinrunde';
 
-      const roundsMap = {};
-      allMatches.forEach(m => {
-        const r = m.round_number || 1;
-        if (!roundsMap[r]) roundsMap[r] = [];
-        roundsMap[r].push(m);
-      });
+ renderStandings();
+ renderSchedule();
+ updateControls();
+}
 
-      const roundNames = {
-        1: "Runde 1 (Geschlechter getrennt)",
-        2: "Achtelfinale",
-        3: "Viertelfinale",
-        4: "Halbfinale",
-        5: "FINALE 🏆"
-      };
+function hasResult(m){
+ return m.score_a !== null &&
+        m.score_a !== undefined &&
+        m.score_b !== null &&
+        m.score_b !== undefined &&
+        m.score_a !== '' &&
+        m.score_b !== '';
+}
 
-      Object.keys(roundsMap).sort((a,b) => a - b).forEach(rNum => {
-        const roundColumn = document.createElement('div');
-        roundColumn.className = "flex-1 min-w-[260px] flex flex-col justify-around bg-slate-900/40 p-4 rounded-3xl border border-slate-800/80 space-y-4";
+function allDone(ms){
+ return ms.length > 0 && ms.every(hasResult);
+}
 
-        const title = roundNames[rNum] || `Runde ${rNum}`;
-        roundColumn.innerHTML = `
-          <h3 class="text-center text-[11px] font-black uppercase text-amber-400 tracking-widest bg-slate-900/90 py-2.5 rounded-xl border border-slate-800 shadow-inner mb-2">
-            ${title}
-          </h3>
-        `;
+function updateControls(){
+ const l1 = matches.filter(m=>Number(m.round_number)===1);
+ const l2 = matches.filter(m=>Number(m.round_number)===2);
+ const ko = matches.some(m=>Number(m.round_number)>=3);
 
-        roundsMap[rNum].forEach(match => {
-          roundColumn.appendChild(createMatchCard(match));
-        });
+ $('nextStep').textContent =
+  !l1.length
+   ? 'Trage Mannschaften ein und starte anschließend die Ligaphase.'
+   : !allDone(l1)
+    ? `Noch ${l1.filter(m=>!hasResult(m)).length} Spiele der Hinrunde offen.`
+    : !l2.length && !ko
+     ? 'Die Hinrunde ist beendet. Du kannst jetzt eine Rückrunde starten oder direkt die Top 4 in die KO-Runde schicken.'
+     : l2.length && !allDone(l2)
+      ? `Noch ${l2.filter(m=>!hasResult(m)).length} Spiele der Rückrunde offen.`
+      : l2.length && !ko
+       ? 'Die Rückrunde ist beendet. Jetzt kann die KO-Runde mit den Top 4 starten.'
+       : ko
+        ? 'Die KO-Runde wurde erstellt.'
+        : '';
 
-        treeGrid.appendChild(roundColumn);
-      });
-    }
+ $('teamForm').querySelector('button').disabled = !!matches.length;
+ $('teamForm').querySelector('button').classList.toggle('opacity-40',!!matches.length);
+}
 
-    function createMatchCard(m) {
-      const card = document.createElement('div');
-      const hasWinner = m.winner !== null && m.winner !== undefined && m.winner !== '';
+$('teamForm').addEventListener('submit',async e=>{
+ e.preventDefault();
 
-      card.className = `glass-panel hover:border-amber-500/60 transition-all duration-300 rounded-2xl p-4 shadow-lg space-y-3 cursor-pointer group hover:scale-[1.02] ${hasWinner ? 'border-amber-500/30' : ''}`;
-      card.onclick = () => openEditModal(m);
+ const name = $('teamName').value.trim();
 
-      const teamA = m.team_a || m.player1_name || 'Offen';
-      const teamB = m.team_b || m.player2_name || 'Offen';
-      const scoreA = m.score_a !== undefined && m.score_a !== null ? m.score_a : (m.score1 !== undefined ? m.score1 : '-');
-      const scoreB = m.score_b !== undefined && m.score_b !== null ? m.score_b : (m.score2 !== undefined ? m.score2 : '-');
+ if(!name)return;
 
-      card.innerHTML = `
-        <div class="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-          <span>MATCH #${m.match_number || m.id.substring(0, 4)}</span>
-          ${hasWinner ? '<span class="text-amber-400 font-black bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">BEENDET</span>' : '<span class="group-hover:text-amber-400 transition-colors">✎ SCORE EINTRAGEN</span>'}
-        </div>
+ if(matches.length){
+  say('Während eines laufenden Turniers können Teams nicht geändert werden.');
+  return;
+ }
 
-        <div class="space-y-2">
-          <div class="flex justify-between items-center text-sm font-extrabold ${m.winner === teamA ? 'text-amber-400' : 'text-slate-200'}">
-            <span class="truncate pr-2">${teamA}</span>
-            <span class="text-xs bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 font-mono ${m.winner === teamA ? 'border-amber-500/40 text-amber-400' : ''}">${scoreA}</span>
-          </div>
+ if(teams.some(t=>t.team_name.toLowerCase()===name.toLowerCase())){
+  say('Diese Mannschaft gibt es bereits.');
+  return;
+ }
 
-          <div class="border-t border-slate-800/80"></div>
+ const {error} = await db.from('teams').insert([{team_name:name}]);
 
-          <div class="flex justify-between items-center text-sm font-extrabold ${m.winner === teamB ? 'text-amber-400' : 'text-slate-200'}">
-            <span class="truncate pr-2">${teamB}</span>
-            <span class="text-xs bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 font-mono ${m.winner === teamB ? 'border-amber-500/40 text-amber-400' : ''}">${scoreB}</span>
-          </div>
-        </div>
-      `;
+ if(error){
+  say('Fehler: '+error.message);
+  return;
+ }
 
-      return card;
-    }
+ $('teamName').value = '';
 
-    function openEditModal(m) {
-      editingMatchId = m.id;
-      document.getElementById('modalTitle').innerText = `Match #${m.match_number || ''} bearbeiten`;
-      document.getElementById('modalRoundNumber').value = m.round_number || 1;
-      document.getElementById('modalTeamA').value = m.team_a || m.player1_name || '';
-      document.getElementById('modalTeamB').value = m.team_b || m.player2_name || '';
-      document.getElementById('modalScoreA').value = m.score_a !== undefined && m.score_a !== null ? m.score_a : (m.score1 || '');
-      document.getElementById('modalScoreB').value = m.score_b !== undefined && m.score_b !== null ? m.score_b : (m.score2 || '');
+ await loadAll();
 
-      document.getElementById('matchModal').classList.remove('hidden');
-    }
+ say('Mannschaft hinzugefügt.');
+});
 
-    function createNewMatchModal() {
-      editingMatchId = null;
-      document.getElementById('modalTitle').innerText = "Neues Match Anlegen";
-      document.getElementById('modalRoundNumber').value = 1;
-      document.getElementById('modalTeamA').value = '';
-      document.getElementById('modalTeamB').value = '';
-      document.getElementById('modalScoreA').value = '';
-      document.getElementById('modalScoreB').value = '';
+async function removeTeam(id,name){
+ if(matches.length){
+  say('Während eines laufenden Turniers können Teams nicht gelöscht werden.');
+  return;
+ }
 
-      document.getElementById('matchModal').classList.remove('hidden');
-    }
+ if(!confirm(`Mannschaft „${name}“ löschen?`))return;
 
-    function closeModal() {
-      document.getElementById('matchModal').classList.add('hidden');
-    }
+ const {error} = await db.from('teams').delete().eq('id',id);
 
-    async function saveMatchToSupabase() {
-      const roundNum = parseInt(document.getElementById('modalRoundNumber').value) || 1;
-      const teamA = document.getElementById('modalTeamA').value.trim();
-      const teamB = document.getElementById('modalTeamB').value.trim();
-      const scoreAVal = document.getElementById('modalScoreA').value;
-      const scoreBVal = document.getElementById('modalScoreB').value;
+ if(error){
+  say(error.message);
+  return;
+ }
 
-      const scoreA = scoreAVal !== "" ? parseInt(scoreAVal) : null;
-      const scoreB = scoreBVal !== "" ? parseInt(scoreBVal) : null;
+ await loadAll();
+}
 
-      let winner = null;
-      let loser = null;
+function roundRobin(input){
+ let a = input.map(t=>t.team_name);
 
-      if (scoreA !== null && scoreB !== null && teamA && teamB) {
-        if (scoreA > scoreB) { winner = teamA; loser = teamB; }
-        else if (scoreB > scoreA) { winner = teamB; loser = teamA; }
-      }
+ if(a.length<2)return [];
 
-      const matchData = {
-        round_number: roundNum,
-        team_a: teamA,
-        team_b: teamB,
-        player1_name: teamA,
-        player2_name: teamB,
-        score_a: scoreA,
-        score_b: scoreB,
-        score1: scoreA,
-        score2: scoreB,
-        winner: winner,
-        winner_name: winner,
-        loser: loser
-      };
+ if(a.length%2)a.push(null);
 
-      if (editingMatchId) {
-        const { error } = await db.from('matches').update(matchData).eq('id', editingMatchId);
-        if (error) alert("Fehler beim Speichern: " + error.message);
-      } else {
-        matchData.match_number = allMatches.length + 1;
-        const { error } = await db.from('matches').insert([matchData]);
-        if (error) alert("Fehler beim Anlegen: " + error.message);
-      }
+ const n = a.length;
+ const rounds = [];
+ const fixed = a[0];
+ const rotating = a.slice(1);
 
-      // AUTOMATISCHER VORMARSCH IN DIE NÄCHSTE RUNDE
-      if (winner && editingMatchId) {
-        await checkAndAdvanceWinner(roundNum, winner);
-      }
+ for(let r=0;r<n-1;r++){
+  const arr = [fixed,...rotating];
+  const games = [];
 
-      closeModal();
-      fetchMatches();
-    }
+  for(let i=0;i<n/2;i++){
+   let x = arr[i];
+   let y = arr[n-1-i];
 
-    // AUTOMATISCH NÄCHSTE RUNDE ERWEITERN BEI SIEG
-    async function checkAndAdvanceWinner(currentRoundNum, winnerName) {
-      const nextRoundNum = currentRoundNum + 1;
-      const nextRoundMatches = allMatches.filter(m => m.round_number === nextRoundNum);
+   if(x&&y){
+    if(r%2)[x,y] = [y,x];
+    games.push([x,y]);
+   }
+  }
 
-      // Suchen, ob in der nächsten Runde ein Match noch einen freien Platz hat
-      const openMatch = nextRoundMatches.find(m => !m.team_a || !m.team_b || m.team_a === 'Offen' || m.team_b === 'Offen');
+  rounds.push(games);
+  rotating.unshift(rotating.pop());
+ }
 
-      if (openMatch) {
-        const fieldToUpdate = (!openMatch.team_a || openMatch.team_a === 'Offen') ? 'team_a' : 'team_b';
-        const fallbackField = fieldToUpdate === 'team_a' ? 'player1_name' : 'player2_name';
+ return rounds;
+}
 
-        await db.from('matches').update({
-          [fieldToUpdate]: winnerName,
-          [fallbackField]: winnerName
-        }).eq('id', openMatch.id);
-      } else {
-        // Falls noch kein Spiel existiert, lege ein neues Spiel für die nächste Runde an
-        await db.from('matches').insert([{
-          round_number: nextRoundNum,
-          match_number: nextRoundMatches.length + 1,
-          team_a: winnerName,
-          player1_name: winnerName,
-          team_b: 'Offen',
-          player2_name: 'Offen'
-        }]);
-      }
-    }
+async function replaceMatches(rows){
+ const del = await db.from('matches').delete().not('id','is',null);
 
-    init();
-  </script>
+ if(del.error){
+  say('Alte Spiele konnten nicht gelöscht werden: '+del.error.message);
+  return false;
+ }
+
+ if(rows.length){
+  const ins = await db.from('matches').insert(rows);
+
+  if(ins.error){
+   say('Spielplan konnte nicht gespeichert werden: '+ins.error.message);
+   return false;
+  }
+ }
+
+ await loadAll();
+
+ return true;
+}
+
+async function startLeague(){
+ if(teams.length<2){
+  say('Bitte mindestens zwei Mannschaften eintragen.');
+  return;
+ }
+
+ if(!confirm('Neues Turnier starten? Alle bisherigen Spiele werden gelöscht.'))return;
+
+ const rounds = roundRobin(teams);
+ const rows = [];
+ let num = 1;
+
+ rounds.forEach((games,ri)=>{
+  games.forEach(([a,b])=>{
+   rows.push({
+    round_number:1,
+    match_number:num++,
+    team_a:a,
+    team_b:b,
+    player1_name:a,
+    player2_name:b,
+    score_a:null,
+    score_b:null,
+    score1:null,
+    score2:null,
+    winner:null,
+    winner_name:null,
+    loser:null
+   });
+  });
+ });
+
+ if(await replaceMatches(rows)){
+  say(`Ligaphase erstellt: ${rows.length} Spiele in ${rounds.length} Spieltagen.`);
+ }
+}
+
+async function startReturnLeg(){
+ const first = matches.filter(m=>Number(m.round_number)===1);
+
+ if(!first.length||!allDone(first)){
+  say('Erst müssen alle Spiele der Hinrunde abgeschlossen sein.');
+  return;
+ }
+
+ if(matches.some(m=>Number(m.round_number)>=2)){
+  say('Eine Rückrunde oder KO-Runde wurde bereits erstellt.');
+  return;
+ }
+
+ if(!confirm('Rückrunde starten? Jede Mannschaft spielt ein zweites Mal gegen jede andere.'))return;
+
+ const rows = first.map((m,i)=>({
+  round_number:2,
+  match_number:matches.length+i+1,
+  team_a:m.team_b,
+  team_b:m.team_a,
+  player1_name:m.team_b,
+  player2_name:m.team_a,
+  score_a:null,
+  score_b:null,
+  score1:null,
+  score2:null,
+  winner:null,
+  winner_name:null,
+  loser:null
+ }));
+
+ const {error} = await db.from('matches').insert(rows);
+
+ if(error){
+  say(error.message);
+  return;
+ }
+
+ await loadAll();
+
+ say('Rückrunde wurde erstellt.');
+}
+
+function calculateStandings(){
+ const played = matches.filter(m=>
+  [1,2].includes(Number(m.round_number)) && hasResult(m)
+ );
+
+ const map = new Map(
+  teams.map(t=>[
+   t.team_name,
+   {
+    name:t.team_name,
+    played:0,
+    w:0,
+    d:0,
+    l:0,
+    gf:0,
+    ga:0,
+    pts:0
+   }
+  ])
+ );
+
+ played.forEach(m=>{
+  const a = map.get(m.team_a);
+  const b = map.get(m.team_b);
+
+  if(!a||!b)return;
+
+  const x = Number(m.score_a);
+  const y = Number(m.score_b);
+
+  a.played++;
+  b.played++;
+
+  a.gf += x;
+  a.ga += y;
+
+  b.gf += y;
+  b.ga += x;
+
+  if(x>y){
+   a.w++;
+   a.pts += 3;
+   b.l++;
+  }else if(y>x){
+   b.w++;
+   b.pts += 3;
+   a.l++;
+  }else{
+   a.d++;
+   b.d++;
+   a.pts++;
+   b.pts++;
+  }
+ });
+
+ return [...map.values()].sort((a,b)=>
+  b.pts-a.pts ||
+  (b.gf-b.ga)-(a.gf-a.ga) ||
+  b.gf-a.gf ||
+  a.name.localeCompare(b.name,'de')
+ );
+}
+
+function renderStandings(){
+ const rows = calculateStandings();
+
+ $('standingsBody').innerHTML = rows.length
+ ? rows.map((t,i)=>`
+  <tr class="${i<4?'text-amber-200':''}">
+   <td class="font-black">${i+1}</td>
+   <td class="font-bold">${esc(t.name)}</td>
+   <td>${t.played}</td>
+   <td>${t.w}</td>
+   <td>${t.d}</td>
+   <td>${t.l}</td>
+   <td>${t.gf}:${t.ga}</td>
+   <td>${t.gf-t.ga>0?'+':''}${t.gf-t.ga}</td>
+   <td class="font-black">${t.pts}</td>
+  </tr>
+ `).join('')
+ : '<tr><td colspan="9" class="muted">Noch keine Ligaspiele vorhanden.</td></tr>';
+}
+
+async function startKnockout(){
+ const league = matches.filter(m=>
+  [1,2].includes(Number(m.round_number))
+ );
+
+ if(!league.length||!allDone(league)){
+  say('Erst müssen alle Spiele der gewählten Ligaphase abgeschlossen sein.');
+  return;
+ }
+
+ if(matches.some(m=>Number(m.round_number)>=3)){
+  say('Die KO-Runde existiert bereits.');
+  return;
+ }
+
+ const top = calculateStandings().slice(0,4);
+
+ if(top.length<4){
+  say('Für die KO-Runde werden mindestens vier Mannschaften benötigt.');
+  return;
+ }
+
+ if(!confirm(
+  `KO-Runde starten?\nHalbfinale 1: ${top[0].name} gegen ${top[3].name}\nHalbfinale 2: ${top[1].name} gegen ${top[2].name}`
+ ))return;
+
+ const pairs = [
+  [top[0].name,top[3].name],
+  [top[1].name,top[2].name]
+ ];
+
+ const rows = pairs.map((p,i)=>({
+  round_number:3,
+  match_number:matches.length+i+1,
+  team_a:p[0],
+  team_b:p[1],
+  player1_name:p[0],
+  player2_name:p[1],
+  score_a:null,
+  score_b:null,
+  score1:null,
+  score2:null,
+  winner:null,
+  winner_name:null,
+  loser:null
+ }));
+
+ rows.push({
+  round_number:4,
+  match_number:matches.length+3,
+  team_a:'Sieger Halbfinale 1',
+  team_b:'Sieger Halbfinale 2',
+  player1_name:'Sieger Halbfinale 1',
+  player2_name:'Sieger Halbfinale 2',
+  score_a:null,
+  score_b:null,
+  score1:null,
+  score2:null,
+  winner:null,
+  winner_name:null,
+  loser:null
+ });
+
+ rows.push({
+  round_number:4,
+  match_number:matches.length+4,
+  team_a:'Verlierer Halbfinale 1',
+  team_b:'Verlierer Halbfinale 2',
+  player1_name:'Verlierer Halbfinale 1',
+  player2_name:'Verlierer Halbfinale 2',
+  score_a:null,
+  score_b:null,
+  score1:null,
+  score2:null,
+  winner:null,
+  winner_name:null,
+  loser:null
+ });
+
+ const {error} = await db.from('matches').insert(rows);
+
+ if(error){
+  say(error.message);
+  return;
+ }
+
+ await loadAll();
+
+ say('Halbfinale, Finale und Spiel um Platz 3 wurden erstellt.');
+}
+
+function renderSchedule(){
+ if(!matches.length){
+  $('schedule').innerHTML = '<p class="muted">Noch kein Spielplan erstellt.</p>';
+  return;
+ }
+
+ const groups = [
+  {n:1,title:'Ligaphase – Hinrunde'},
+  {n:2,title:'Ligaphase – Rückrunde'},
+  {n:3,title:'Halbfinale'},
+  {n:4,title:'Finale & Spiel um Platz 3'}
+ ];
+
+ $('schedule').innerHTML = groups.map(g=>{
+  const ms = matches.filter(m=>Number(m.round_number)===g.n);
+
+  if(!ms.length)return '';
+
+  return `
+   <div>
+    <h3 class="text-amber-400 font-black text-lg mb-2">${g.title}</h3>
+    <div class="overflow-x-auto">
+     <table>
+      <thead>
+       <tr>
+        <th>Spiel</th>
+        <th>Mannschaft A</th>
+        <th>Ergebnis</th>
+        <th>Mannschaft B</th>
+        <th class="no-print">Aktion</th>
+       </tr>
+      </thead>
+      <tbody>
+       ${ms.map((m,i)=>`
+        <tr>
+         <td>${i+1}</td>
+         <td class="font-bold">${esc(m.team_a||m.player1_name)}</td>
+         <td class="font-black whitespace-nowrap">
+          ${hasResult(m)?`${m.score_a} : ${m.score_b}`:'– : –'}
+         </td>
+         <td class="font-bold">${esc(m.team_b||m.player2_name)}</td>
+         <td class="no-print">
+          <button class="bg-slate-700 text-xs" onclick="editScore('${m.id}')">
+           Ergebnis
+          </button>
+         </td>
+        </tr>
+       `).join('')}
+      </tbody>
+     </table>
+    </div>
+   </div>
+  `;
+ }).join('');
+}
+
+async function editScore(id){
+ const m = matches.find(x=>String(x.id)===String(id));
+
+ if(!m)return;
+
+ const a = prompt(
+  `Ergebnis für ${m.team_a} – ${m.team_b}\nTore ${m.team_a}:`,
+  hasResult(m)?m.score_a:''
+ );
+
+ if(a===null)return;
+
+ const b = prompt(
+  `Tore ${m.team_b}:`,
+  hasResult(m)?m.score_b:''
+ );
+
+ if(b===null)return;
+
+ if(
+  a.trim()==='' ||
+  b.trim()==='' ||
+  !Number.isInteger(Number(a)) ||
+  !Number.isInteger(Number(b)) ||
+  Number(a)<0 ||
+  Number(b)<0
+ ){
+  say('Bitte zwei gültige, nicht negative Torzahlen eingeben.');
+  return;
+ }
+
+ const sa = Number(a);
+ const sb = Number(b);
+
+ let winner = null;
+ let loser = null;
+
+ if(sa>sb){
+  winner = m.team_a;
+  loser = m.team_b;
+ }else if(sb>sa){
+  winner = m.team_b;
+  loser = m.team_a;
+ }
+
+ const {error} = await db.from('matches').update({
+  score_a:sa,
+  score_b:sb,
+  score1:sa,
+  score2:sb,
+  winner,
+  winner_name:winner,
+  loser
+ }).eq('id',id);
+
+ if(error){
+  say('Ergebnis konnte nicht gespeichert werden: '+error.message);
+  return;
+ }
+
+ if(Number(m.round_number)===3&&winner){
+  const final = matches.find(x=>
+   Number(x.round_number)===4 &&
+   String(x.team_a).startsWith('Sieger Halbfinale')
+  );
+
+  const third = matches.find(x=>
+   Number(x.round_number)===4 &&
+   String(x.team_a).startsWith('Verlierer Halbfinale')
+  );
+
+  const idx = matches
+   .filter(x=>Number(x.round_number)===3)
+   .sort((x,y)=>Number(x.match_number)-Number(y.match_number))
+   .findIndex(x=>String(x.id)===String(id));
+
+  if(final&&third){
+   const fB = idx===0?'player1_name':'player2_name';
+
+   const finalField = idx===0?'team_a':'team_b';
+   const thirdField = idx===0?'team_a':'team_b';
+
+   const upd1 = await db.from('matches')
+    .update({
+     [finalField]:winner,
+     [fB]:winner
+    })
+    .eq('id',final.id);
+
+   const upd2 = await db.from('matches')
+    .update({
+     [thirdField]:loser,
+     [idx===0?'player1_name':'player2_name']:loser
+    })
+    .eq('id',third.id);
+
+   if(upd1.error||upd2.error){
+    say('Halbfinal-Ergebnis gespeichert. Bitte Finalpaarungen ggf. prüfen.');
+   }
+  }
+ }
+
+ await loadAll();
+
+ say('Ergebnis gespeichert.');
+}
+
+loadAll();
+</script>
 </body>
 </html>
